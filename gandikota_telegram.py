@@ -1,5 +1,5 @@
 from playwright.sync_api import sync_playwright
-import datetime, requests, os
+import datetime, requests, os, subprocess
 from datetime import timedelta
 
 print("START")
@@ -20,16 +20,26 @@ with sync_playwright() as p:
         if "Gandikota" in tables.nth(i).inner_text():
             target = tables.nth(i)
             break
+    if target is None:
+        print("GANDIKOTA TABLE DORAKALEDHU")
+        exit()
     row = target.locator("tr:has-text('Gandikota')").first
     cells = row.locator("td")
     data = [cells.nth(i).inner_text().strip().replace("\n", " ") for i in range(cells.count())]
+    print("DATA:", data)
     browser.close()
 
 # Time ni UTC nunchi IST ki marchadam (+5:30)
 try:
     raw_time = data[2].strip()
     print("RAW TIME:", raw_time)
-    dt = datetime.datetime.strptime(raw_time, "%b %d- %Y %I:%M %p")
+    # Format konchem marina handle avvalani 2 formats try chestham
+    for fmt in ("%b %d- %Y %I:%M %p", "%b %d, %Y %I:%M %p", "%b %d- %Y %H:%M"):
+        try:
+            dt = datetime.datetime.strptime(raw_time, fmt)
+            break
+        except:
+            continue
     dt_ist = dt + timedelta(hours=5, minutes=30)
     ist_time = dt_ist.strftime("%b %d- %Y %I:%M %p")
 except Exception as e:
@@ -37,7 +47,6 @@ except Exception as e:
     ist_time = data[2]
 
 # --- KOTHA UPDATE VACHINDHA CHECK CHEYADAM ---
-# last_sent.txt lo paatha time untundhi
 last_file = "last_sent.txt"
 last_time = ""
 if os.path.exists(last_file):
@@ -70,8 +79,21 @@ chat_id = os.environ["CHAT_ID"]
 r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", data={"chat_id": chat_id, "text": msg})
 print(r.text)
 
-# Kotha time ni save cheyadam
+# Kotha time ni save cheyadam + GITHUB LO PUSH CHEYADAM - IDE MAIN FIX
 if r.status_code == 200:
     with open(last_file, "w") as f:
         f.write(ist_time)
     print("TELEGRAM PAMPINCHAM + TIME SAVE CHESAM!")
+
+    # GitHub ki file ni push chey - lekpothe repu marchipothundhi
+    try:
+        subprocess.run(["git", "config", "--global", "user.name", "gandikota-bot"], check=False)
+        subprocess.run(["git", "config", "--global", "user.email", "bot@bot.com"], check=False)
+        subprocess.run(["git", "add", last_file], check=False)
+        subprocess.run(["git", "commit", "-m", f"Update last_sent {ist_time}"], check=False)
+        subprocess.run(["git", "push"], check=False)
+        print("GITHUB KI PUSH CHESAM!")
+    except Exception as e:
+        print("GIT PUSH ERROR:", e)
+else:
+    print("TELEGRAM FAIL - TIME SAVE CHEYALEDHU")
