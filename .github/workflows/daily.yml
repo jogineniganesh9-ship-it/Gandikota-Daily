@@ -5,25 +5,45 @@ on:
     - cron: '*/30 * * * *'
   workflow_dispatch:
 
+# IDE MAIN FIX 1: Push cheyadaniki permission
+permissions:
+  contents: write
+
+# IDE MAIN FIX 2: Rendu runs okesari nadavakunda
+concurrency:
+  group: gandikota-check
+  cancel-in-progress: false
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          # last_sent.txt latest version techukodaniki
+          fetch-depth: 1
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+
       - run: pip install playwright requests
       - run: playwright install chromium --with-deps
+
       - name: Run Check
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
         run: python gandikota_telegram.py
+
       - name: Save Last Time
         run: |
+          # Latest code ni malli techuko - conflict rakunda
+          git pull --rebase || true
           git config --global user.name "bot"
           git config --global user.email "bot@bot.com"
           git add last_sent.txt || true
-          git commit -m "update last time" || echo "no change"
-          git push || echo "push failed"
+          # File lo change unte ne commit chey
+          git diff --cached --quiet || git commit -m "update last time"
+          git push || echo "push failed - next run lo try avuthundhi"
