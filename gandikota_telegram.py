@@ -26,7 +26,6 @@ with sync_playwright() as p:
     browser.close()
 
 # Time ni UTC nunchi IST ki marchadam (+5:30)
-# Website format: Nov 28- 2026 3:10 AM
 try:
     raw_time = data[2].strip()
     print("RAW TIME:", raw_time)
@@ -37,6 +36,22 @@ except Exception as e:
     print("TIME PARSE ERROR:", e)
     ist_time = data[2]
 
+# --- KOTHA UPDATE VACHINDHA CHECK CHEYADAM ---
+# last_sent.txt lo paatha time untundhi
+last_file = "last_sent.txt"
+last_time = ""
+if os.path.exists(last_file):
+    with open(last_file, "r") as f:
+        last_time = f.read().strip()
+
+print(f"LAST SENT: {last_time}")
+print(f"CURRENT: {ist_time}")
+
+if last_time == ist_time:
+    print("NO NEW UPDATE - MESSAGE PAMPALEDHU")
+    exit()
+
+# Kotha update vachindhi, message pampali
 msg = f"""🌊 GANDIKOTA RESERVOIR - DAILY UPDATE
 📅 {ist_time}
 
@@ -54,4 +69,9 @@ token = os.environ["BOT_TOKEN"]
 chat_id = os.environ["CHAT_ID"]
 r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", data={"chat_id": chat_id, "text": msg})
 print(r.text)
-print("TELEGRAM PAMPINCHAM!")
+
+# Kotha time ni save cheyadam
+if r.status_code == 200:
+    with open(last_file, "w") as f:
+        f.write(ist_time)
+    print("TELEGRAM PAMPINCHAM + TIME SAVE CHESAM!")
