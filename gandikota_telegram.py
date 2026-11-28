@@ -26,12 +26,15 @@ with sync_playwright() as p:
     browser.close()
 
 # Time ni UTC nunchi IST ki marchadam (+5:30)
+# Website format: Nov 28- 2026 3:10 AM
 try:
-    raw_time = data[2]
-    dt = datetime.datetime.strptime(raw_time.strip(), "%d-%m-%Y %H:%M")
+    raw_time = data[2].strip()
+    print("RAW TIME:", raw_time)
+    dt = datetime.datetime.strptime(raw_time, "%b %d- %Y %I:%M %p")
     dt_ist = dt + timedelta(hours=5, minutes=30)
-    ist_time = dt_ist.strftime("%d-%m-%Y %I:%M %p")
-except:
+    ist_time = dt_ist.strftime("%b %d- %Y %I:%M %p")
+except Exception as e:
+    print("TIME PARSE ERROR:", e)
     ist_time = data[2]
 
 msg = f"""🌊 GANDIKOTA RESERVOIR - DAILY UPDATE
