@@ -1,10 +1,12 @@
-name: Gandikota Telegram Daily
+name: Gandikota Auto Check
+
 on:
   schedule:
-    - cron: '30 4 * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
+
 jobs:
-  run:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -13,7 +15,15 @@ jobs:
           python-version: '3.11'
       - run: pip install playwright requests
       - run: playwright install chromium --with-deps
-      - run: python gandikota_telegram.py
+      - name: Run Check
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: python gandikota_telegram.py
+      - name: Save Last Time
+        run: |
+          git config --global user.name "bot"
+          git config --global user.email "bot@bot.com"
+          git add last_sent.txt || true
+          git commit -m "update last time" || echo "no change"
+          git push || echo "push failed"
