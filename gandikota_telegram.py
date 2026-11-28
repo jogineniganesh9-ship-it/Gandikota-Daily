@@ -1,5 +1,6 @@
 from playwright.sync_api import sync_playwright
 import datetime, requests, os
+from datetime import timedelta
 
 print("START")
 url = f"https://apwrims.ap.gov.in/mis/reservoir/summary/summaryTable?viewType=river&type=totalReservoirs&cType=SENSOR&pType=STATE&hierarchyId=RESERVOIR_MIS&location=AP%23%236f86292b-dd9a-4987-bb8f-c3940263b349&startDate={datetime.date.today().strftime('%Y-%m-%d')}&endDate={datetime.date.today().strftime('%Y-%m-%d')}&scadaLocation=&page="
@@ -24,8 +25,17 @@ with sync_playwright() as p:
     data = [cells.nth(i).inner_text().strip().replace("\n", " ") for i in range(cells.count())]
     browser.close()
 
+# Time ni UTC nunchi IST ki marchadam (+5:30)
+try:
+    raw_time = data[2]
+    dt = datetime.datetime.strptime(raw_time.strip(), "%d-%m-%Y %H:%M")
+    dt_ist = dt + timedelta(hours=5, minutes=30)
+    ist_time = dt_ist.strftime("%d-%m-%Y %I:%M %p")
+except:
+    ist_time = data[2]
+
 msg = f"""🌊 GANDIKOTA RESERVOIR - DAILY UPDATE
-📅 {data[2]}
+📅 {ist_time}
 
 📏 Level: {data[4]} Feet
 💧 Storage: {data[5]}
