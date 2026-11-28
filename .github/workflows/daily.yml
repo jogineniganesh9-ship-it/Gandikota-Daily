@@ -1,17 +1,17 @@
-name: Gandikota Auto Check
+name: YSR Kadapa Reservoirs Auto Check
 
 on:
   schedule:
     - cron: '*/30 * * * *'
   workflow_dispatch:
 
-# IDE MAIN FIX 1: Push cheyadaniki permission
+# Push cheyadaniki permission
 permissions:
   contents: write
 
-# IDE MAIN FIX 2: Rendu runs okesari nadavakunda
+# Rendu runs okesari nadavakunda
 concurrency:
-  group: gandikota-check
+  group: kadapa-check
   cancel-in-progress: false
 
 jobs:
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          # last_sent.txt latest version techukodaniki
+          # last_sent_kadapa.json latest version techukodaniki
           fetch-depth: 1
 
       - uses: actions/setup-python@v5
@@ -43,7 +43,10 @@ jobs:
           git pull --rebase || true
           git config --global user.name "bot"
           git config --global user.email "bot@bot.com"
+          # Kadapa kosam kottha file - idi main
+          git add last_sent_kadapa.json || true
+          # Paatha file unte danini kuda clean cheyadaniki (optional)
           git add last_sent.txt || true
           # File lo change unte ne commit chey
-          git diff --cached --quiet || git commit -m "update last time"
+          git diff --cached --quiet || git commit -m "update kadapa last time"
           git push || echo "push failed - next run lo try avuthundhi"
