@@ -1,80 +1,124 @@
 from playwright.sync_api import sync_playwright
-import datetime, requests, os
+import datetime, requests, os, json
 from datetime import timedelta
 
 print("START")
+
+# NUVVU ICHINA KADAPA LIST - IDE TRACK CHESTHAM
+TARGET_RESERVOIRS = [
+    "Gandikota",
+    "Mylavaram",
+    "Brahmamsagar",
+    "Chitravati",
+    "Buggavanka",
+    "Veligallu",
+    "Pincha"
+]
+
 url = f"https://apwrims.ap.gov.in/mis/reservoir/summary/summaryTable?viewType=river&type=totalReservoirs&cType=SENSOR&pType=STATE&hierarchyId=RESERVOIR_MIS&location=AP%23%236f86292b-dd9a-4987-bb8f-c3940263b349&startDate={datetime.date.today().strftime('%Y-%m-%d')}&endDate={datetime.date.today().strftime('%Y-%m-%d')}&scadaLocation=&page="
+
+def to_ist(raw_time):
+    try:
+        dt = None
+        for fmt in ("%b %d- %Y %I:%M %p", "%b %d, %Y %I:%M %p", "%b %d- %Y %H:%M"):
+            try:
+                dt = datetime.datetime.strptime(raw_time.strip(), fmt)
+                break
+            except:
+                continue
+        if dt is None:
+            return raw_time.strip()
+        return (dt + timedelta(hours=5, minutes=30)).strftime("%b %d- %Y %I:%M %p")
+    except:
+        return raw_time.strip()
+
+found_data = {}  # name -> data
 
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True)
     page = browser.new_page()
     page.goto(url)
     page.wait_for_timeout(10000)
-    box = page.locator("input").nth(1)
-    box.click()
-    page.keyboard.type("gandikota", delay=100)
-    page.wait_for_timeout(5000)
-    tables = page.locator("table")
-    target = None
-    for i in range(tables.count()):
-        if "Gandikota" in tables.nth(i).inner_text():
-            target = tables.nth(i)
-            break
-    if target is None:
-        print("GANDIKOTA TABLE DORAKALEDHU")
-        exit()
-    row = target.locator("tr:has-text('Gandikota')").first
-    cells = row.locator("td")
-    data = [cells.nth(i).inner_text().strip().replace("\n", " ") for i in range(cells.count())]
-    print("DATA:", data)
+
+    # Prathi Reservoir ni okkokati ga search chesi teesukuntam
+    for target_name in TARGET_RESERVOIRS:
+        try:
+            print(f"\n--- SEARCHING: {target_name} ---")
+            box = page.locator("input").nth(1)
+            box.click()
+            box.fill("")  # Paatha search clear chey
+            page.keyboard.type(target_name, delay=100)
+            page.wait_for_timeout(4000)
+
+            tables = page.locator("table")
+            got = False
+            for i in range(tables.count()):
+                if target_name.lower() in tables.nth(i).inner_text().lower():
+                    row = tables.nth(i).locator(f"tr:has-text('{target_name}')").first
+                    if row.count() == 0:
+                        continue
+                    cells = row.locator("td")
+                    if cells.count() < 12:
+                        continue
+                    data = [cells.nth(j).inner_text().strip().replace("\n", " ") for j in range(cells.count())]
+                    print(f"FOUND {target_name}: {data}")
+                    found_data[target_name] = data
+                    got = True
+                    break
+            if not got:
+                print(f"NOT FOUND: {target_name} - Site lo peru verela undochu")
+
+            # Next search kosam clear chey
+            box.click()
+            page.keyboard.press("Control+A")
+            page.keyboard.press("Backspace")
+            page.wait_for_timeout(1000)
+
+        except Exception as e:
+            print(f"ERROR for {target_name}: {e}")
+            continue
+
     browser.close()
 
-# Time ni UTC nunchi IST ki marchadam (+5:30)
-try:
-    raw_time = data[2].strip()
-    print("RAW TIME:", raw_time)
-    # Format konchem marina handle avvalani 3 formats try chestham
-    dt = None
-    for fmt in ("%b %d- %Y %I:%M %p", "%b %d, %Y %I:%M %p", "%b %d- %Y %H:%M"):
-        try:
-            dt = datetime.datetime.strptime(raw_time, fmt)
-            break
-        except:
-            continue
-    if dt is None:
-        raise ValueError("Time format match avvaledhu")
-    dt_ist = dt + timedelta(hours=5, minutes=30)
-    ist_time = dt_ist.strftime("%b %d- %Y %I:%M %p")
-except Exception as e:
-    print("TIME PARSE ERROR:", e)
-    ist_time = data[2]
-
-# --- KOTHA UPDATE VACHINDHA CHECK CHEYADAM ---
-last_file = "last_sent.txt"
-last_time = ""
-if os.path.exists(last_file):
-    with open(last_file, "r") as f:
-        last_time = f.read().strip()
-
-print(f"LAST SENT: {last_time}")
-print(f"CURRENT: {ist_time}")
-
-if last_time == ist_time:
-    print("NO NEW UPDATE - MESSAGE PAMPALEDHU")
+if not found_data:
+    print("EM RESERVOIR DORAKALEDHU")
     exit()
 
-# Kotha update vachindhi, message pampali
-msg = f"""🌊 GANDIKOTA RESERVOIR - DAILY UPDATE
-📅 {ist_time}
+# Last sent times - prathi reservoir ki okati
+last_file = "last_sent_kadapa.json"
+last_data = {}
+if os.path.exists(last_file):
+    with open(last_file, "r") as f:
+        try:
+            last_data = json.load(f)
+        except:
+            last_data = {}
 
-📏 Level: {data[4]} Feet
-💧 Storage: {data[5]}
-🏊 Gross Capacity: {data[3]} T.M.C
-🌊 Flood Cushion: {data[6]}
+print(f"LAST DATA: {last_data}")
 
-⬇️ Inflow: {data[8]} Cusecs
-⬆️ Outflow: {data[9]} Cusecs
-📍 District: {data[11]} | Basin: {data[10]}"""
+updated_list = []
+new_last_data = dict(last_data)
+
+for name in TARGET_RESERVOIRS:
+    if name not in found_data:
+        continue
+    data = found_data[name]
+    ist_time = to_ist(data[2])
+    last_time = last_data.get(name, "")
+    print(f"{name} | LAST: {last_time} | CURRENT: {ist_time}")
+    if last_time == ist_time:
+        continue
+    updated_list.append((name, data, ist_time))
+    new_last_data[name] = ist_time
+
+if not updated_list:
+    print("NO NEW UPDATE IN KADAPA - MESSAGE PAMPALEDHU")
+    exit()
+
+# Anni kalipi okate neat message
+msg = f"🌊 YSR KADAPA - RESERVOIRS UPDATE\n📅 {datetime.datetime.now().strftime('%d %b %Y %I:%M %p')}\n"
+for name, data, ist_time in updated_list:
+    msg += f"\n━━━━━━━━━━━━━━\n📍 {name}\n🕒 Updated: {ist_time}\n📏 Level: {data[4]} Feet\n💧 Storage: {data[5]} TMC\n🏊 Capacity: {data[3]} TMC\n⬇️ Inflow: {data[8]} Cusecs | ⬆️ Outflow: {data[9]} Cusecs\n"
 
 print(msg)
 token = os.environ["BOT_TOKEN"]
@@ -82,11 +126,9 @@ chat_id = os.environ["CHAT_ID"]
 r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", data={"chat_id": chat_id, "text": msg})
 print(r.text)
 
-# Kotha time ni save cheyadam - MATREME
-# Git Push ni WORKFLOW chesthundhi, ikkada vadhu
 if r.status_code == 200:
     with open(last_file, "w") as f:
-        f.write(ist_time)
-    print("TELEGRAM PAMPINCHAM + TIME SAVE CHESAM!")
+        json.dump(new_last_data, f, indent=2)
+    print(f"TELEGRAM PAMPINCHAM - {len(updated_list)} / {len(found_data)} RESERVOIRS UPDATED!")
 else:
     print("TELEGRAM FAIL - TIME SAVE CHEYALEDHU")
