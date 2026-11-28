@@ -1,0 +1,44 @@
+from playwright.sync_api import sync_playwright
+import datetime, requests, os
+
+print("START")
+url = f"https://apwrims.ap.gov.in/mis/reservoir/summary/summaryTable?viewType=river&type=totalReservoirs&cType=SENSOR&pType=STATE&hierarchyId=RESERVOIR_MIS&location=AP%23%236f86292b-dd9a-4987-bb8f-c3940263b349&startDate={datetime.date.today().strftime('%Y-%m-%d')}&endDate={datetime.date.today().strftime('%Y-%m-%d')}&scadaLocation=&page="
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(headless=True)
+    page = browser.new_page()
+    page.goto(url)
+    page.wait_for_timeout(10000)
+    box = page.locator("input").nth(1)
+    box.click()
+    page.keyboard.type("gandikota", delay=100)
+    page.wait_for_timeout(5000)
+    tables = page.locator("table")
+    target = None
+    for i in range(tables.count()):
+        if "Gandikota" in tables.nth(i).inner_text():
+            target = tables.nth(i)
+            break
+    row = target.locator("tr:has-text('Gandikota')").first
+    cells = row.locator("td")
+    data = [cells.nth(i).inner_text().strip().replace("\n", " ") for i in range(cells.count())]
+    browser.close()
+
+msg = f"""🌊 GANDIKOTA RESERVOIR - DAILY UPDATE
+📅 {data[2]}
+
+📏 Level: {data[4]} Feet
+💧 Storage: {data[5]}
+🏊 Gross Capacity: {data[3]} T.M.C
+🌊 Flood Cushion: {data[6]}
+
+⬇️ Inflow: {data[8]} Cusecs
+⬆️ Outflow: {data[9]} Cusecs
+📍 District: {data[11]} | Basin: {data[10]}"""
+
+print(msg)
+token = os.environ["BOT_TOKEN"]
+chat_id = os.environ["CHAT_ID"]
+r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", data={"chat_id": chat_id, "text": msg})
+print(r.text)
+print("TELEGRAM PAMPINCHAM!")
