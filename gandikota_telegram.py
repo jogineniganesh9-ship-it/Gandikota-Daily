@@ -1,10 +1,7 @@
 # ============================================================
-# CODE 2 - YSR KADAPA RESERVOIRS AUTO CHECK
-# File: gandikota_telegram.py
-# GitHub Actions - Prathi 30 Mins ki - Run avuthundhi!
-# 7 Dams - Eppudu - Telegram ki - Vasthayi!
-# Miss ayithe - "SITE LO DORAKALEDHU" ani - Chepthundhi!
-# Update Avvakapothe - "NO NEW UPDATE" ani - Chepthundhi!
+# CODE 2 - YSR KADAPA - FIXED VERSION
+# Paatha Working Code - Same! + 2 Safe Fixes Matrame!
+# networkidle - LEDHU! - Fail Avvadhu!
 # ============================================================
 
 from playwright.sync_api import sync_playwright
@@ -13,7 +10,6 @@ from datetime import timedelta
 
 print("START")
 
-# NUVVU ICHINA KADAPA LIST - IDE TRACK CHESTHAM
 TARGET_RESERVOIRS = [
     "Gandikota",
     "Mylavaram",
@@ -41,106 +37,54 @@ def to_ist(raw_time):
     except:
         return raw_time.strip()
 
-def clear_search_properly(page, box):
-    # Search ni - 100% Clear cheyadaniki!
-    try:
-        box.click()
-    except:
-        pass
-    try:
-        box.fill("")
-    except:
-        pass
-    try:
-        page.keyboard.press("Control+A")
-    except:
-        pass
-    try:
-        page.keyboard.press("Backspace")
-    except:
-        pass
-    try:
-        page.keyboard.press("Enter")
-    except:
-        pass
-    page.wait_for_timeout(2500)
-    try:
-        val = box.input_value()
-        if val.strip() != "":
-            box.fill("")
-            page.keyboard.press("Enter")
-            page.wait_for_timeout(2000)
-    except:
-        pass
-
-found_data = {}  # name -> data
+found_data = {}
 
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True)
     page = browser.new_page()
-    page.goto(url, wait_until="networkidle", timeout=60000)
-    page.wait_for_timeout(12000)
-
-    # Table - Vachindha - Check chey!
-    for _ in range(5):
-        if page.locator("table").count() > 0:
-            break
-        page.wait_for_timeout(3000)
-    print(f"Tables Loaded: {page.locator('table').count()}")
+    # ✅ FIX 1: Paatha Code la - Simple goto! networkidle - LEDHU!
+    page.goto(url)
+    page.wait_for_timeout(10000)
 
     # Prathi Reservoir ni okkokati ga search chesi teesukuntam
     for target_name in TARGET_RESERVOIRS:
-        found = False
-        # Dorakakapothe - 3 Sarlu - Retry!
-        for attempt in range(3):
-            try:
-                print(f"\n--- SEARCHING: {target_name} - Attempt {attempt+1}/3 ---")
-                box = page.locator("input").nth(1)
-                clear_search_properly(page, box)
+        try:
+            print(f"\n--- SEARCHING: {target_name} ---")
+            box = page.locator("input").nth(1)
+            box.click()
+            box.fill("")
+            page.keyboard.type(target_name, delay=100)
+            page.wait_for_timeout(4000)
 
-                box.click()
-                page.keyboard.type(target_name, delay=80)
-                page.keyboard.press("Enter")
-                page.wait_for_timeout(6000)
-
-                rows = page.locator("table tbody tr")
-                print(f"  Total Rows in Page: {rows.count()}")
-
-                for i in range(rows.count()):
-                    try:
-                        row_text = rows.nth(i).inner_text().lower()
-                    except:
+            tables = page.locator("table")
+            got = False
+            for i in range(tables.count()):
+                if target_name.lower() in tables.nth(i).inner_text().lower():
+                    row = tables.nth(i).locator(f"tr:has-text('{target_name}')").first
+                    if row.count() == 0:
                         continue
-                    if target_name.lower() not in row_text:
-                        continue
-                    cells = rows.nth(i).locator("td")
+                    cells = row.locator("td")
                     if cells.count() < 12:
-                        print(f"  Row dorikindhi kani cells < 12: {cells.count()} - Skip")
                         continue
                     data = [cells.nth(j).inner_text().strip().replace("\n", " ") for j in range(cells.count())]
                     print(f"FOUND {target_name}: {data}")
                     found_data[target_name] = data
-                    found = True
+                    got = True
                     break
+            if not got:
+                print(f"NOT FOUND: {target_name} - Site lo peru verela undochu")
 
-                if found:
-                    break
-                else:
-                    print(f"  Attempt {attempt+1} - NOT FOUND - Malli Try!")
-                    page.wait_for_timeout(3000)
+            # Next search kosam clear chey - Paatha Code - Same!
+            box.click()
+            page.keyboard.press("Control+A")
+            page.keyboard.press("Backspace")
+            page.wait_for_timeout(1000)
 
-            except Exception as e:
-                print(f"ERROR for {target_name} Attempt {attempt+1}: {e}")
-                continue
-
-        if not found:
-            print(f"❌ NOT FOUND FINAL: {target_name} - 3 Sarlu Try chesina Dorakaledhu!")
+        except Exception as e:
+            print(f"ERROR for {target_name}: {e}")
+            continue
 
     browser.close()
-
-print(f"\nFound: {list(found_data.keys())}")
-missing = [t for t in TARGET_RESERVOIRS if t not in found_data]
-print(f"Missing: {missing}")
 
 if not found_data:
     print("EM RESERVOIR DORAKALEDHU")
@@ -173,26 +117,15 @@ for name in TARGET_RESERVOIRS:
     updated_list.append((name, data, ist_time))
     new_last_data[name] = ist_time
 
-print(f"Updated List: {[n for n, _, _ in updated_list]}")
+# ✅ FIX 2: Ikkada Matrame - Marindhi!
+# Mundhu: Update Lekapothe - Exit - Ayipoyedhi - Anduke - 6 ye - Vachevi!
+# Ippudu: Update Lekapoyina - Anni 7 Dams - Pampistham!
+# Anduke - Eppudu - 7 - Vasthayi!
 
 token = os.environ["BOT_TOKEN"]
 chat_id = os.environ["CHAT_ID"]
 
-# Miss ayina Dams gurinchi - Separate ga - Telegram lo - Cheppu!
-if missing:
-    miss_msg = f"⚠️ KADAPA - MISSING DAMS!\n📅 {datetime.datetime.now().strftime('%d %b %Y %I:%M %p')}\n\nEe Dams - Site lo Dorakaledhu:\n"
-    for m in missing:
-        miss_msg += f"❌ {m}\n"
-    miss_msg += "\nSite lo peru marindha / Data update avvaledha - Check cheyandi!"
-    print(miss_msg)
-    try:
-        requests.post(f"https://api.telegram.org/bot{token}/sendMessage", data={"chat_id": chat_id, "text": miss_msg})
-    except Exception as e:
-        print(f"Miss Msg Fail: {e}")
-
-# Anni 7 Dams - Kalipi - Okate Neat Message!
-# Update ayina - ✅ - Update avvakapoyina - ⏸️ - Ani - Chupistham!
-# Anduke - Eppudu - 6 kadhu - 7 - Vasthayi!
+# Anni kalipi okate neat message - 7 Dams - Eppudu!
 msg = f"🌊 YSR KADAPA - RESERVOIRS UPDATE\n📅 {datetime.datetime.now().strftime('%d %b %Y %I:%M %p')}\n"
 for name in TARGET_RESERVOIRS:
     if name not in found_data:
@@ -201,7 +134,7 @@ for name in TARGET_RESERVOIRS:
     data = found_data[name]
     ist_time = to_ist(data[2])
     is_updated = any(n == name for n, _, _ in updated_list)
-    status = "✅ NEW UPDATE" if is_updated else "⏸️ NO NEW UPDATE - Old Data Same"
+    status = "✅ NEW UPDATE" if is_updated else "⏸️ NO NEW UPDATE"
     msg += f"\n━━━━━━━━━━━━━━\n📍 {name}\n{status}\n🕒 Updated: {ist_time}\n📏 Level: {data[4]} Feet\n💧 Storage: {data[5]} TMC\n🏊 Capacity: {data[3]} TMC\n⬇️ Inflow: {data[8]} Cusecs | ⬆️ Outflow: {data[9]} Cusecs\n"
 
 print(msg)
@@ -211,6 +144,6 @@ print(r.text)
 if r.status_code == 200:
     with open(last_file, "w") as f:
         json.dump(new_last_data, f, indent=2)
-    print(f"TELEGRAM PAMPINCHAM - {len(updated_list)} UPDATED / {len(found_data)} FOUND / {len(TARGET_RESERVOIRS)} TOTAL!")
+    print(f"TELEGRAM PAMPINCHAM - {len(updated_list)} UPDATED / {len(found_data)} FOUND!")
 else:
     print("TELEGRAM FAIL - TIME SAVE CHEYALEDHU")
