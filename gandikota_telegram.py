@@ -1,6 +1,6 @@
 # ============================================================
-# CODE 2 - FINAL - ERR_NAME_NOT_RESOLVED FIX
-# Site Down ayina - Retry chesthundhi! Fail Avvadhu!
+# CODE 2 - FINAL - NO UPDATE = NO MESSAGE!
+# Prathi 30 Mins ki Check - Update Unte Matrame Telegram!
 # ============================================================
 from playwright.sync_api import sync_playwright
 import datetime, requests, os, json, time, traceback
@@ -47,7 +47,6 @@ def send_telegram(text):
     except Exception as e:
         print(f"Telegram Fail: {e}")
 
-# Mottham - Try lo!
 try:
     found_data = {}
 
@@ -55,7 +54,7 @@ try:
         browser = p.chromium.launch(headless=True)
         page = browser.new_page()
 
-        # ✅ FIX - ERR_NAME_NOT_RESOLVED kosam - 3 Sarlu Retry!
+        # Site Down ayithe - 3 Sarlu Retry!
         page_loaded = False
         for attempt in range(3):
             try:
@@ -66,16 +65,11 @@ try:
                 break
             except Exception as e:
                 print(f"Attempt {attempt+1} Fail: {e}", flush=True)
-                if "ERR_NAME_NOT_RESOLVED" in str(e):
-                    print("DNS Problem! - 20 Sec Aagi - Malli Try!", flush=True)
                 if attempt < 2:
                     time.sleep(20)
-                else:
-                    print("3 Sarlu Try Chesina - Site Raledhu!", flush=True)
 
         if not page_loaded:
-            send_telegram(f"⚠️ KADAPA BOT - SITE DOWN!\n📅 {datetime.datetime.now().strftime('%d %b %Y %I:%M %p')}\n\napwrims.ap.gov.in - Open Avvatledhu!\nError: ERR_NAME_NOT_RESOLVED\nAP Govt Server / DNS Problem!\n\nSite Vachaka - Malli Auto ga - Vasthundhi!")
-            print("SITE DOWN - Telegram Pampincham - Exit 0 - Fail Avvatledhu!")
+            print("SITE DOWN - Telegram Pampam - Silent ga Exit!")
             browser.close()
             exit(0)
 
@@ -124,7 +118,7 @@ try:
     print(f"Found: {list(found_data.keys())}", flush=True)
 
     if not found_data:
-        send_telegram(f"⚠️ KADAPA - DATA DORAKALEDHU!\n📅 {datetime.datetime.now().strftime('%d %b %Y %I:%M %p')}\nSite Open Ayindhi - Kani - Table Raledhu!")
+        print("DATA DORAKALEDHU - Telegram Pampam - Silent Exit!")
         exit(0)
 
     last_file = "last_sent_kadapa.json"
@@ -150,27 +144,31 @@ try:
         updated_list.append((name, data, ist_time))
         new_last_data[name] = ist_time
 
-    msg = f"🌊 YSR KADAPA - RESERVOIRS UPDATE\n📅 {datetime.datetime.now().strftime('%d %b %Y %I:%M %p')}\n"
-    for name in TARGET_RESERVOIRS:
-        if name not in found_data:
-            msg += f"\n━━━━━━━━━━━━━━\n📍 {name}\n❌ SITE LO DORAKALEDHU!\n"
-            continue
-        data = found_data[name]
-        ist_time = to_ist(data[2])
-        is_updated = any(n == name for n, _, _ in updated_list)
-        status = "✅ NEW UPDATE" if is_updated else "⏸️ NO NEW UPDATE"
-        msg += f"\n━━━━━━━━━━━━━━\n📍 {name}\n{status}\n🕒 Updated: {ist_time}\n📏 Level: {data[4]} Feet\n💧 Storage: {data[5]} TMC\n🏊 Capacity: {data[3]} TMC\n⬇️ Inflow: {data[8]} Cusecs | ⬆️ Outflow: {data[9]} Cusecs\n"
+    print(f"Updated List: {[n for n, _, _ in updated_list]}", flush=True)
+
+    # ✅ MAIN LOGIC - IKKADA!
+    # New Update - Ledu ante - Telegram ki - Emi Pampam!
+    if not updated_list:
+        print("✅ NO NEW UPDATE - TELEGRAM KI MESSAGE VADDHU - SILENT EXIT!")
+        exit(0)
+
+    # New Update - Unte - Matrame - Telegram!
+    # Update ayina Dams - Matrame - Pampistham! - Migilina Dams - Pampam!
+    msg = f"🌊 YSR KADAPA - NEW UPDATE!\n📅 {datetime.datetime.now().strftime('%d %b %Y %I:%M %p')}\n"
+    msg += f"✨ {len(updated_list)} Dam(s) - Update Ayayi!\n"
+    for name, data, ist_time in updated_list:
+        msg += f"\n━━━━━━━━━━━━━━\n📍 {name}\n🕒 Updated: {ist_time}\n📏 Level: {data[4]} Feet\n💧 Storage: {data[5]} TMC\n🏊 Capacity: {data[3]} TMC\n⬇️ Inflow: {data[8]} Cusecs | ⬆️ Outflow: {data[9]} Cusecs\n"
 
     print(msg, flush=True)
     send_telegram(msg)
+
     with open(last_file, "w") as f:
         json.dump(new_last_data, f, indent=2)
-    print(f"DONE - {len(updated_list)} UPDATED / {len(found_data)} FOUND!")
+    print(f"DONE - {len(updated_list)} UPDATED - Telegram Pampincham!")
 
 except Exception as e:
     print(f"FULL ERROR: {e}", flush=True)
     traceback.print_exc()
-    send_telegram(f"❌ KADAPA BOT ERROR!\n📅 {datetime.datetime.now().strftime('%d %b %Y %I:%M %p')}\nError: {str(e)[:400]}")
-    print("Error Vachina - Fail Avvatledhu!")
+    print("Error Vachina - Fail Avvatledhu - Silent Exit!")
 
 exit(0)
